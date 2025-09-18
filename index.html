@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Untitled Project</title><meta name="title" content="Untitled Project"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {}
+}</script></head><body>
+
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Client Portal - Navrose Stitching Point</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-storage-compat.js"></script>
+    <!-- PDF Generation Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf-autotable.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        :root { --bg: #f9fafb; --text: #111827; --primary: #4338ca; }
+        html, body { min-height: 100vh; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            margin: 0;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container { max-width: 900px; width: 100%; }
+        .form-input, .form-textarea {
+            width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.5rem;
+            font-size: 1rem; line-height: 1.5rem; transition: all 0.2s;
+        }
+        .form-input:focus, .form-textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.15); }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: #3730a3; }
+        .hidden { display: none !important; }
+
+        #login-view, #appointment-view, #dashboard-view, .modal-content {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        /* Chat styles */
+        .chat-container { display: flex; flex-direction: column; height: 60vh; border: 1px solid #e5e7eb; border-radius: 0.75rem; overflow: hidden; }
+        .chat-messages { flex-grow: 1; overflow-y: auto; padding: 1rem; background: #f9fafb; }
+        .chat-message { max-width: 80%; padding: 0.5rem 1rem; border-radius: 1rem; margin-bottom: 0.5rem; word-wrap: break-word; }
+        .chat-message.user { background: var(--primary); color: white; margin-left: auto; border-bottom-right-radius: 0.25rem; }
+        .chat-message.bot { background: #e5e7eb; color: #374151; margin-right: auto; border-bottom-left-radius: 0.25rem; }
+        .chat-input-area { display: flex; padding: 1rem; border-top: 1px solid #e5e7eb; background: white; }
+        .typing-indicator { font-style: italic; color: #6b7280; }
+        .tab-button { padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer; font-medium: text-gray-500; }
+        .tab-button:hover { background-color: #f3f4f6; }
+        .tab-button.active { background-color: #eef2ff; color: var(--primary); font-weight: 600; }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        
+        /* Video Call styles */
+        #video-call-view { position: relative; background-color: #000; border-radius: 0.75rem; overflow:hidden; }
+        #remoteVideo { width: 100%; height: auto; max-height: 60vh; display: block; }
+        #localVideo { position: absolute; bottom: 1rem; right: 1rem; width: 25%; max-width: 150px; border-radius: 0.5rem; border: 2px solid white; }
+        
+        /* Footer */
+        footer { width: 100%; max-width: 900px; border-top: 1px solid #e5e7eb; margin-top: auto; }
+        .social-icon { color: #4b5563; transition: transform 0.2s ease-in-out, color 0.2s ease-in-out; }
+        .social-icon:hover { color: var(--primary); transform: scale(1.2); }
+        .social-icon svg { width: 24px; height: 24px; }
+        
+        /* Responsive */
+        @media (max-width: 640px) {
+            body { padding: 0.5rem; }
+            .p-8 { padding: 1.5rem; }
+            .text-3xl { font-size: 1.5rem; }
+            .text-2xl { font-size: 1.25rem; }
+            .dashboard-header { flex-direction: column; align-items: flex-start !important; gap: 0.5rem; }
+        }
+    </style>
+
+
+    <div id="client-app" class="container">
+        <!-- Login View -->
+        <div id="login-view" class="bg-white p-8 rounded-2xl text-center">
+            <h1 class="text-3xl font-bold mb-2">Navrose Stitching Point</h1>
+            <p class="text-gray-600 mb-6">Welcome to your Client Portal</p>
+            <form id="login-form">
+                <label for="mobile-login" class="block text-left font-medium mb-1">Enter your Mobile Number to login</label>
+                <input type="tel" id="mobile-login" class="form-input text-lg" placeholder="e.g., 9876543210" required="">
+                <button type="submit" class="btn btn-primary w-full mt-4">Login / Sign Up</button>
+            </form>
+             <p id="firebase-error" class="text-red-500 text-sm mt-4 hidden">Could not connect to the database. Please try again later.</p>
+        </div>
+
+        <!-- Appointment View -->
+        <div id="appointment-view" class="hidden bg-white p-8 rounded-2xl">
+            <h2 class="text-2xl font-bold mb-2">Book an Appointment</h2>
+            <p class="text-gray-600 mb-6">We couldn't find your number. Please provide your details to book an appointment.</p>
+            <form id="appointment-form" class="space-y-4">
+                <div><label class="font-medium">Name</label><input type="text" id="appt-name" class="form-input" required=""></div>
+                <div><label class="font-medium">Mobile</label><input type="tel" id="appt-mobile" class="form-input" required="" readonly=""></div>
+                <div><label class="font-medium">Address (Optional)</label><input type="text" id="appt-address" class="form-input"></div>
+                <div><label class="font-medium">Message</label><textarea id="appt-message" class="form-input" rows="3" required="" placeholder="What would you like to get stitched or altered?"></textarea></div>
+                <div class="flex gap-4">
+                  <button type="submit" class="btn btn-primary flex-grow">Submit Request</button>
+                  <button type="button" id="back-to-login" class="btn bg-gray-200">Back</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Dashboard View -->
+        <div id="dashboard-view" class="hidden bg-white p-8 rounded-2xl">
+            <div class="flex justify-between items-start mb-6 dashboard-header">
+                <div>
+                    <h2 class="text-2xl font-bold">Welcome, <span id="customer-name-display"></span>!</h2>
+                    <p class="text-gray-500">Here's your personal dashboard.</p>
+                </div>
+                <div class="flex items-center gap-4">
+                  <button id="voice-help-btn" aria-label="Voice Assistant Help" class="p-2 rounded-full hover:bg-gray-100">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6 text-gray-600"><path fill-rule="evenodd" d="M8.25 6.75a3.75 3.75 0 1 1 7.5 0 3.75 3.75 0 0 1-7.5 0ZM15.75 9.75a.75.75 0 0 0-1.5 0v.25a.75.75 0 0 0 1.5 0v-.25ZM12.75 9a.75.75 0 0 1 .75-.75h.25a.75.75 0 0 1 0 1.5h-.25A.75.75 0 0 1 12.75 9Z" clip-rule="evenodd"></path><path d="M9.912 4.516A1.5 1.5 0 0 1 12 5.25h1.428a.75.75 0 0 1 0 1.5H12a.75.75 0 0 0-.677.443 49.65 49.65 0 0 0-7.323 0A.75.75 0 0 0 3 8.25h-.928a.75.75 0 0 1 0-1.5H3a1.5 1.5 0 0 1 1.94-1.43l.002-.001ZM11.25 18a.75.75 0 0 0-1.5 0v.25a.75.75 0 0 0 1.5 0v-.25ZM12 17.25a.75.75 0 0 1 .75.75v.25a.75.75 0 0 1-1.5 0v-.25a.75.75 0 0 1 .75-.75ZM14.25 18a.75.75 0 0 0-1.5 0v.25a.75.75 0 0 0 1.5 0v-.25ZM14.323 16.756a.75.75 0 0 0-1.323-.756 49.623 49.623 0 0 1-1.4 0 .75.75 0 0 0-1.323.756 47.96 47.96 0 0 0 4.046 0Z"></path></svg>
+                  </button>
+                  <div id="client-notification-bell-container" class="relative">
+                    <button id="client-notification-bell" aria-label="Show notifications" class="p-2 rounded-full hover:bg-gray-100 relative">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"></path></svg>
+                      <span id="client-notification-badge" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center hidden"></span>
+                    </button>
+                    <div id="client-notification-dropdown" class="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl p-2 hidden z-10 border max-h-96 overflow-y-auto text-left">
+                      <!-- Notifications will be rendered here -->
+                    </div>
+                  </div>
+                  <button id="logout-btn" class="btn bg-red-500 text-white hover:bg-red-600">Logout</button>
+                </div>
+            </div>
+            
+            <div class="border-b border-gray-200 mb-4">
+                <nav class="flex space-x-4" aria-label="Tabs">
+                    <button id="tab-orders" class="tab-button active">My Orders</button>
+                    <button id="tab-messenger" class="tab-button">Messenger</button>
+                </nav>
+            </div>
+
+            <div id="orders-content"></div>
+            <div id="messenger-content" class="hidden">
+              <div id="video-call-view" class="hidden mb-4">
+                <video id="remoteVideo" autoplay="" playsinline=""></video>
+                <video id="localVideo" autoplay="" playsinline="" muted=""></video>
+              </div>
+              <div id="call-controls" class="flex justify-center gap-4 mb-4">
+                <button id="start-audio-call-btn" class="btn bg-blue-500 text-white">Audio Call</button>
+                <button id="start-video-call-btn" class="btn bg-green-500 text-white">Video Call</button>
+                <button id="end-call-btn" class="btn bg-red-500 text-white hidden">End Call</button>
+              </div>
+              <div id="image-preview-area" class="mb-2"></div>
+              <div class="chat-container">
+                  <div id="chat-messages" class="chat-messages"></div>
+                  <div class="chat-input-area">
+                      <input type="file" id="image-upload-input" accept="image/*" class="hidden">
+                      <button id="attach-file-btn" class="btn p-2 mr-2 bg-gray-200 hover:bg-gray-300" aria-label="Attach Image">
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 text-gray-600"><path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 0 1-6.364-6.364l10.94-10.94A3 3 0 1 1 19.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 0 0 2.122 2.122l7.81-7.81"></path></svg>
+                      </button>
+                      <input type="text" id="chat-input" class="form-input flex-grow" placeholder="Type your message here...">
+                      <button id="send-chat-btn" class="btn btn-primary ml-2">Send</button>
+                  </div>
+              </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center py-8 text-gray-600 mt-8">
+        <p class="font-bold text-lg text-gray-800">Navrose Stitching Point</p>
+        <div class="flex justify-center items-center space-x-6 my-4">
+            <a href="https://wa.me/917696272780" target="_blank" class="social-icon" aria-label="WhatsApp">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.886-.001 2.269.654 4.505 1.905 6.332l-1.225 4.485 4.635-1.218zM8.311 10.241c.057-.344.498-.552.727-.552.19 0 .341.004.501.005.282.008.431.16.639.431.242.324.787 1.638.787 1.766 0 .128-.092.282-.182.38.099.117.708.836.708.836l.324.516c.108.172.182.259.29.347.109.088.203.116.29.116.087 0 .231-.046.347-.137.115-.091.209-.209.282-.347s.092-.259.137-.38.046-.231.046-.231l.37-.137c.182-.091.364-.137.546-.137.182 0 .347.046.475.137.128.092.182.209.209.347.028.137.028.638 0 .867-.027.231-.518.787-.747.979-.228.191-1.225.882-1.352.882-.128 0-.259-.046-.38-.137s-.231-.209-.347-.38c-.116-.172-1.129-1.701-1.129-1.701l-.182-.259c-.091-.116-.182-.182-.347-.231-.164-.046-.347-.046-.529.046-.182.091-.347.209-.431.38-.083.172-.137.364-.137.546s.046.347.046.475c0 .128-.046.431-.209.552-.165.121-.347.182-.553.182-.208 0-.866-.116-1.591-.837-1.073-1.025-1.073-2.149-1.073-2.149s-.116-1.025.259-1.516z"></path></svg>
+            </a>
+            <a href="#" target="_blank" class="social-icon" aria-label="Facebook">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M9 8h-3v4h3v12h5v-12h3.642l.358-4h-4v-1.667c0-.955.192-1.333 1.115-1.333h2.885v-5h-3.808c-3.596 0-5.192 1.583-5.192 4.615v3.385z"></path></svg>
+            </a>
+            <a href="#" target="_blank" class="social-icon" aria-label="YouTube">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"></path></svg>
+            </a>
+            <a href="#" target="_blank" class="social-icon" aria-label="Instagram">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.85s-.011 3.584-.069 4.85c-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07s-3.584-.012-4.85-.07c-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.85s.012-3.584.07-4.85c.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.85-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948s.014 3.667.072 4.947c.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072s3.667-.014 4.947-.072c4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.947s-.014-3.667-.072-4.947c-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.689-.073-4.948-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.162 6.162 6.162 6.162-2.759 6.162-6.162-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4s1.791-4 4-4 4 1.79 4 4-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44 1.441-.645 1.441-1.44-.645-1.44-1.441-1.44z"></path></svg>
+            </a>
+        </div>
+        <p>Contact: 7696272780</p>
+        <p class="text-sm mt-2">© 2025 Navrose Stitching Point. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        // 1. PASTE YOUR FIREBASE CONFIG OBJECT HERE
+        // const firebaseConfig = { ... };
+const firebaseConfig = {
+  apiKey: "AIzaSyC0_DQIiyaVQllFH4pxH1Dm3r2kFXXoOgc",
+  authDomain: "navrosetailorapp.firebaseapp.com",
+  databaseURL: "https://navrosetailorapp-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "navrosetailorapp",
+  storageBucket: "navrosetailorapp.firebasestorage.app",
+  messagingSenderId: "574369461681",
+  appId: "1:574369461681:web:dbe9d417706ab0b5643990"
+};
+        // --- IMPORTANT FIREBASE SETUP ---
+        // { "rules": { ".read": true, ".write": true, "customers": { ".indexOn": "mobile" }, "orders": { ".indexOn": "customerMobile" }, "clientNotifications": { "$mobile": { ".indexOn": "timestamp" } } } }
+
+        const loginView = document.getElementById('login-view');
+        const appointmentView = document.getElementById('appointment-view');
+        const dashboardView = document.getElementById('dashboard-view');
+
+        let currentCustomer = null;
+        let customerOrders = [];
+        let clientNotifications = [];
+        let settings = {};
+        let db = null;
+        let storage = null; 
+        let imageDataUrlToSend = null;
+        let isFirstNotificationLoad = true;
+
+        // --- WEBRTC STATE ---
+        let peerConnection;
+        let localStream;
+        let remoteStream;
+        const servers = {
+            iceServers: [ { urls: 'stun:stun.l.google.com:19302' } ]
+        };
+
+        // --- VOICE ASSISTANT ---
+        let speechQueue = [];
+        let isSpeaking = false;
+
+        function processSpeechQueue() {
+            if (isSpeaking || speechQueue.length === 0) {
+                return;
+            }
+            isSpeaking = true;
+            const item = speechQueue.shift();
+            const utterance = new SpeechSynthesisUtterance(item.text);
+            utterance.lang = item.lang || 'en-IN';
+            utterance.rate = 0.9;
+            utterance.pitch = 1.1;
+            utterance.onend = () => {
+                isSpeaking = false;
+                processSpeechQueue();
+            };
+            utterance.onerror = (event) => {
+                isSpeaking = false;
+                console.error("Speech synthesis error:", event.error);
+                processSpeechQueue();
+            };
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function speak(text, lang = 'en-IN') {
+            if (!('speechSynthesis' in window)) {
+                console.log("Speech synthesis not supported.");
+                return;
+            }
+            speechQueue.push({ text, lang });
+            if (!isSpeaking) {
+                processSpeechQueue();
+            }
+        }
+        
+        function speakOrderDetails(orderNumber) {
+            const order = customerOrders.find(o => o.orderNumber === orderNumber);
+            if (!order) return;
+
+            const totalCharges = order.type === 'stitching' ? (order.items || []).reduce((s,i)=>s+(parseFloat(i.charges)||0),0) : (parseFloat(order.charges)||0);
+            const received = (order.payments || []).reduce((s,p)=> s + (parseFloat(p.amount) || 0), 0);
+            const balance = Math.max(0, totalCharges - received);
+            const status = order.status === 'Completed' ? 'poora ho gaya hai' : 'pending hai';
+
+            speak(`Order number ${order.orderNumber.replace(/[^0-9]/g, '')}`, 'en-IN');
+            speak(`ka status ${status}.`, 'hi-IN');
+            
+            if (balance > 0) {
+                speak(`Aapki bakaya rashi ${Math.round(balance)} rupaye hai.`, 'hi-IN');
+            } else {
+                speak(`Iska poora payment ho gaya hai.`, 'hi-IN');
+            }
+        }
+
+
+        function initializeFirebase() {
+          try {
+            if (typeof firebaseConfig !== 'undefined' && firebaseConfig.apiKey) {
+              firebase.initializeApp(firebaseConfig);
+              db = firebase.database();
+              storage = firebase.storage();
+              console.log("Firebase initialized for client portal.");
+            } else {
+              console.warn("Firebase config not found. Client portal will not work.");
+              document.getElementById('firebase-error').classList.remove('hidden');
+              document.querySelector('#login-form button').disabled = true;
+            }
+          } catch (e) {
+            console.error("Firebase initialization failed:", e);
+            document.getElementById('firebase-error').classList.remove('hidden');
+          }
+        }
+
+        function showView(view) {
+            loginView.classList.add('hidden');
+            appointmentView.classList.add('hidden');
+            dashboardView.classList.add('hidden');
+            view.classList.remove('hidden');
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const mobile = document.getElementById('mobile-login').value.trim();
+            if (!mobile || !db) return;
+            
+            const loginButton = e.target.querySelector('button');
+            loginButton.disabled = true;
+            loginButton.textContent = 'Logging in...';
+
+            try {
+                const ordersSnapshot = await db.ref('orders').orderByChild('customerMobile').equalTo(mobile).once('value');
+                const ordersData = ordersSnapshot.val() || {};
+                customerOrders = Object.values(ordersData);
+
+                const customersSnapshot = await db.ref('customers').orderByChild('mobile').equalTo(mobile).once('value');
+                const customersData = customersSnapshot.val();
+
+                if (customerOrders.length > 0 || customersData) {
+                    if (customersData) {
+                        const customerKey = Object.keys(customersData)[0];
+                        currentCustomer = { ...customersData[customerKey], id: customerKey };
+                    } else {
+                        // No formal profile, create a temporary one from the latest order
+                        const latestOrder = customerOrders.sort((a,b) => b.id - a.id)[0];
+                        currentCustomer = { name: latestOrder.customerName, mobile: latestOrder.customerMobile, id: 'temp-' + latestOrder.customerMobile };
+                    }
+
+                    const settingsSnapshot = await db.ref('settings').once('value');
+                    settings = settingsSnapshot.val() || {};
+                    sessionStorage.setItem('loggedInCustomer', JSON.stringify(currentCustomer));
+                    renderDashboard();
+                    showView(dashboardView);
+                } else {
+                    renderAppointmentForm(mobile);
+                    showView(appointmentView);
+                }
+            } catch (err) {
+                console.error("Login error:", err);
+                alert("An error occurred during login. Please check your connection and try again.");
+            } finally {
+                loginButton.disabled = false;
+                loginButton.textContent = 'Login / Sign Up';
+            }
+        }
+
+        function handleLogout() {
+            endCall();
+            sessionStorage.removeItem('loggedInCustomer');
+            currentCustomer = null;
+            customerOrders = [];
+            showView(loginView);
+        }
+
+        function renderAppointmentForm(mobile) {
+            document.getElementById('appt-mobile').value = mobile;
+        }
+
+        async function handleAppointmentSubmit(e) {
+            e.preventDefault();
+            if (!db) return;
+
+            const appointmentMessage = {
+                customerName: document.getElementById('appt-name').value.trim(),
+                text: `New appointment: ${document.getElementById('appt-name').value.trim()} (${document.getElementById('appt-mobile').value.trim()}). Msg: ${document.getElementById('appt-message').value.trim()}`,
+                timestamp: firebase.database.ServerValue.TIMESTAMP,
+                isRead: false,
+                type: 'appointment_request'
+            };
+
+            try {
+                await db.ref('messages').push(appointmentMessage);
+                appointmentView.innerHTML = `<div class="text-center">
+                    <h2 class="text-2xl font-bold text-green-600 mb-2">Request Submitted!</h2>
+                    <p>Thank you! We have received your request and will contact you shortly.</p>
+                    <button onclick="window.location.reload()" class="btn btn-primary mt-4">OK</button>
+                </div>`;
+            } catch (err) {
+                console.error("Appointment submission error:", err);
+                alert("Could not submit your request. Please try again.");
+            }
+        }
+        
+        function formatDateLocal(isoDate) {
+            if(!isoDate) return 'N/A';
+            const d = new Date(isoDate);
+            return isNaN(d) ? isoDate : d.toLocaleDateString();
+        }
+
+        function renderClientMessages(allMessages) {
+            const messagesContainer = document.getElementById('chat-messages');
+            if (!messagesContainer) return;
+
+            if (allMessages.length === 0) {
+                messagesContainer.innerHTML = '<div class="chat-message bot">Hello! If you have any questions about your orders, please send us a message. For fitting issues, feel free to start a video call.</div>';
+                return;
+            }
+            
+            messagesContainer.innerHTML = allMessages
+                .sort((a,b) => a.timestamp - b.timestamp)
+                .map(msg => {
+                    const senderClass = msg.sender === 'client' ? 'user' : 'bot';
+                    let messageHtml = `<div class="chat-message ${senderClass}">`;
+                    if (msg.text) {
+                        messageHtml += `<p>${escapeHtml(msg.text)}</p>`;
+                    }
+                    const imgSrc = msg.imageDataUrl || msg.screenshotUrl;
+                    if (imgSrc) {
+                        messageHtml += `<img src="${imgSrc}" alt="shared image" class="mt-2 rounded-lg max-w-full h-auto cursor-pointer" onclick="window.open('${imgSrc}')" style="max-height: 200px;">`;
+                    }
+                    messageHtml += `</div>`;
+                    return messageHtml;
+                }).join('');
+            
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function renderDashboard() {
+            document.getElementById('customer-name-display').textContent = escapeHtml(currentCustomer.name);
+            renderOrdersContent(); // Default view
+
+            if (db && currentCustomer.mobile) {
+                const messagesRef = db.ref('messages');
+                messagesRef.orderByChild('customerMobile').equalTo(currentCustomer.mobile).on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    const allMessages = data ? Object.values(data) : [];
+                    renderClientMessages(allMessages);
+                });
+                setupNotificationListener();
+            }
+
+            const bell = document.getElementById('client-notification-bell');
+            const dropdown = document.getElementById('client-notification-dropdown');
+            bell.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdown.classList.toggle('hidden');
+            });
+            document.addEventListener('click', (e) => {
+                if (!bell.contains(e.target) && !dropdown.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+            
+            speak(`Welcome, ${escapeHtml(currentCustomer.name)}`, 'en-IN');
+            speak(`Aapka Navrose Stitching order track aur chat mein swagat hai.`, 'hi-IN');
+        }
+
+        function renderOrdersContent() {
+            const sortedOrders = customerOrders.sort((a,b)=> b.id - a.id);
+            
+            let ordersHtml = `<h3 class="text-xl font-semibold mb-4">Your Tailoring Orders</h3>`;
+            if (sortedOrders.length === 0) {
+                ordersHtml += `<p class="text-gray-500">You have no orders yet.</p>`;
+            } else {
+                ordersHtml += `
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Order ID</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Paid</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Balance</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                `;
+                sortedOrders.forEach(order => {
+                    const totalCharges = order.type === 'stitching' ? (order.items || []).reduce((s,i)=>s+(parseFloat(i.charges)||0),0) : (parseFloat(order.charges)||0);
+                    const received = (order.payments || []).reduce((s,p)=> s + (parseFloat(p.amount) || 0), 0);
+                    const balance = Math.max(0, totalCharges - received);
+                    const items = order.type === 'stitching' ? (order.items || []).map(i => i.item).join(', ') : order.description;
+                    const payButton = balance > 0.01 ? `<button onclick="initiatePaymentMessage('${order.orderNumber}')" class="btn btn-primary text-xs py-1 px-2">Pay Now</button>` : `<span class="px-2 py-1 text-xs font-medium rounded-full bg-green-100 text-green-800">Paid in Full</span>`;
+
+                    ordersHtml += `
+                        <tr>
+                            <td class="px-4 py-3">${order.orderNumber}</td>
+                            <td class="px-4 py-3">${escapeHtml(items)}</td>
+                            <td class="px-4 py-3">₹${totalCharges.toFixed(2)}</td>
+                            <td class="px-4 py-3">₹${received.toFixed(2)}</td>
+                            <td class="px-4 py-3 font-semibold text-red-600">₹${balance.toFixed(2)}</td>
+                            <td class="px-4 py-3"><span class="px-2 py-1 text-xs font-medium rounded-full ${order.status === 'Completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">${order.status || 'Pending'}</span></td>
+                            <td class="px-4 py-3 flex items-center">
+                                ${payButton}
+                                <button onclick="speakOrderDetails('${order.orderNumber}')" class="p-1 rounded-full hover:bg-gray-200 ml-2" aria-label="Read order details aloud">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-gray-600"><path d="M13.5 4.06c0-1.336-1.616-2.005-2.56-1.06l-4.5 4.5H4.508c-1.141 0-2.318.664-2.66 1.905A9.76 9.76 0 0 0 1.5 12c0 .898.121 1.768.35 2.595.341 1.24 1.518 1.905 2.66 1.905H6.44l4.5 4.5c.945.945 2.56.276 2.56-1.06V4.06zM18.584 5.106a.75.75 0 0 1 1.06 0c3.807 3.808 3.807 9.98 0 13.788a.75.75 0 0 1-1.06-1.06 8.25 8.25 0 0 0 0-11.668.75.75 0 0 1 0-1.06z" /><path d="M16.416 7.274a.75.75 0 0 1 1.06 0c2.478 2.479 2.478 6.512 0 8.99a.75.75 0 0 1-1.06-1.06 4.999 4.999 0 0 0 0-6.87.75.75 0 0 1 0-1.06z" /></svg>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                ordersHtml += `
+                        </tbody>
+                    </table>
+                </div>
+                `;
+            }
+            document.getElementById('orders-content').innerHTML = ordersHtml;
+        }
+
+        function initiatePaymentMessage(orderNumber) {
+            const paymentDiv = document.createElement('div');
+            paymentDiv.className = 'bg-blue-50 p-6 rounded-2xl my-6';
+            paymentDiv.innerHTML = `
+                <h3 class="text-xl font-semibold mb-4">Complete Your Payment</h3>
+                <p class="mb-2">To complete your payment for order <strong>#${orderNumber}</strong>, please use the following details:</p>
+                ${settings.upiId ? `<p><strong>UPI ID:</strong> ${settings.upiId}</p>` : ''}
+                ${settings.qrCodeDataUrl ? `<div class="my-4"><p class="font-medium">Scan QR Code:</p><img src="${settings.qrCodeDataUrl}" alt="UPI QR Code" class="h-48 w-48 object-contain border rounded-md"></div>` : ''}
+                <p class="mt-4">After payment, please upload a screenshot as proof.</p>
+                <div class="mt-4">
+                    <input type="file" id="payment-screenshot-upload" class="form-input" accept="image/*">
+                    <div id="screenshot-preview" class="mt-2"></div>
+                    <button id="send-payment-proof-btn" class="btn btn-primary mt-2">Send Payment Proof</button>
+                </div>
+            `;
+            document.getElementById('orders-content').prepend(paymentDiv);
+
+            const uploadInput = document.getElementById('payment-screenshot-upload');
+            const previewDiv = document.getElementById('screenshot-preview');
+            let paymentImageDataUrl = null;
+
+            uploadInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    paymentImageDataUrl = event.target.result;
+                    previewDiv.innerHTML = `<img src="${paymentImageDataUrl}" alt="Screenshot preview" class="max-h-48 rounded">`;
+                };
+                reader.readAsDataURL(file);
+            });
+
+            document.getElementById('send-payment-proof-btn').addEventListener('click', async () => {
+                if (!paymentImageDataUrl) {
+                    alert('Please upload a screenshot first.');
+                    return;
+                }
+                const btn = document.getElementById('send-payment-proof-btn');
+                btn.disabled = true;
+                btn.textContent = 'Sending...';
+
+                const message = {
+                    customerMobile: currentCustomer.mobile,
+                    customerName: currentCustomer.name,
+                    text: `Payment proof submitted for order #${orderNumber}.`,
+                    sender: 'client',
+                    timestamp: firebase.database.ServerValue.TIMESTAMP,
+                    isRead: false,
+                    type: 'payment',
+                    imageDataUrl: paymentImageDataUrl.startsWith('data:') ? null : paymentImageDataUrl,
+                    screenshotUrl: null
+                };
+                
+                try {
+                  if (storage) {
+                    const filePath = `payment_proofs/${currentCustomer.mobile}-${Date.now()}.png`;
+                    const storageRef = storage.ref(filePath);
+                    const snapshot = await storageRef.putString(paymentImageDataUrl, 'data_url');
+                    message.screenshotUrl = await snapshot.ref.getDownloadURL();
+                  }
+                  await db.ref('messages').push(message);
+                  alert('Payment proof sent successfully!');
+                  paymentDiv.remove();
+                } catch(err) {
+                   console.error("Failed to send payment proof", err);
+                   alert("Failed to send. Please check your connection and try again.");
+                } finally {
+                   btn.disabled = false;
+                   btn.textContent = 'Send Payment Proof';
+                }
+            });
+        }
+        
+        function setupNotificationListener() {
+            if (!db || !currentCustomer || !currentCustomer.mobile) return;
+            const notificationsRef = db.ref(`clientNotifications/${currentCustomer.mobile}`).orderByChild('timestamp').startAt(Date.now());
+            notificationsRef.on('child_added', snapshot => {
+                if (isFirstNotificationLoad) return;
+                const notification = { id: snapshot.key, ...snapshot.val() };
+                clientNotifications.unshift(notification);
+                updateNotificationUI();
+                speak(`Naya sandesh:`, 'hi-IN');
+                speak(`${notification.title}. ${notification.message}`, 'en-IN');
+            });
+            
+            // Initial load of past notifications
+            db.ref(`clientNotifications/${currentCustomer.mobile}`).orderByChild('timestamp').limitToLast(10).once('value', snapshot => {
+                const data = snapshot.val() || {};
+                clientNotifications = Object.entries(data).map(([id, val]) => ({ id, ...val })).sort((a,b) => b.timestamp - a.timestamp);
+                updateNotificationUI();
+                isFirstNotificationLoad = false;
+            });
+        }
+
+        function updateNotificationUI() {
+            const badge = document.getElementById('client-notification-badge');
+            const dropdown = document.getElementById('client-notification-dropdown');
+            const unreadCount = clientNotifications.filter(n => !n.isRead).length;
+
+            if (unreadCount > 0) {
+                badge.textContent = unreadCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+            
+            if(clientNotifications.length === 0) {
+                dropdown.innerHTML = `<p class="text-sm text-gray-500 text-center p-4">No notifications.</p>`;
+                return;
+            }
+
+            dropdown.innerHTML = clientNotifications.map(n => `
+                <div class="p-2 border-b ${n.isRead ? 'opacity-70' : 'bg-blue-50'}">
+                    <p class="font-semibold text-sm">${escapeHtml(n.title)}</p>
+                    <p class="text-xs text-gray-600">${escapeHtml(n.message)}</p>
+                    <div class="flex justify-between items-center mt-1">
+                        <p class="text-xs text-gray-400">${new Date(n.timestamp).toLocaleString()}</p>
+                        ${!n.isRead ? `<button onclick="markNotificationAsRead('${n.id}')" class="text-xs text-blue-600 hover:underline">Mark read</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function markNotificationAsRead(id) {
+            const notification = clientNotifications.find(n => n.id === id);
+            if (notification && !notification.isRead) {
+                notification.isRead = true;
+                db.ref(`clientNotifications/${currentCustomer.mobile}/${id}/isRead`).set(true);
+                updateNotificationUI();
+            }
+        }
+
+        async function sendMessage() {
+            const chatInput = document.getElementById('chat-input');
+            const text = chatInput.value.trim();
+            if (!text && !imageDataUrlToSend) return;
+
+            const message = {
+                customerMobile: currentCustomer.mobile,
+                customerName: currentCustomer.name,
+                text: text,
+                sender: 'client',
+                timestamp: firebase.database.ServerValue.TIMESTAMP,
+                isRead: false,
+                type: 'chat'
+            };
+
+            if (imageDataUrlToSend) {
+                message.type = 'image';
+                if (storage) {
+                    const filePath = `chat_images/${currentCustomer.mobile}-${Date.now()}.png`;
+                    const storageRef = storage.ref(filePath);
+                    const snapshot = await storageRef.putString(imageDataUrlToSend, 'data_url');
+                    message.screenshotUrl = await snapshot.ref.getDownloadURL();
+                } else {
+                    message.imageDataUrl = imageDataUrlToSend;
+                }
+            }
+
+            try {
+                await db.ref('messages').push(message);
+                chatInput.value = '';
+                document.getElementById('image-preview-area').innerHTML = '';
+                imageDataUrlToSend = null;
+            } catch (err) {
+                console.error("Message send error:", err);
+                alert("Could not send message. Please check your connection.");
+            }
+        }
+
+        // WebRTC functions
+        async function startCall(useVideo) {
+            const callType = useVideo ? 'Video' : 'Audio';
+            document.getElementById('start-audio-call-btn').classList.add('hidden');
+            document.getElementById('start-video-call-btn').classList.add('hidden');
+            document.getElementById('end-call-btn').classList.remove('hidden');
+            if (useVideo) {
+                document.getElementById('video-call-view').classList.remove('hidden');
+            }
+
+            peerConnection = new RTCPeerConnection(servers);
+
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ video: useVideo, audio: true });
+                if (useVideo) {
+                    document.getElementById('localVideo').srcObject = localStream;
+                }
+                localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+            } catch (error) {
+                console.error("Error accessing media devices.", error);
+                alert(`Could not start ${callType} call. Please ensure you have a camera and microphone and have granted permissions.`);
+                endCall();
+                return;
+            }
+
+            peerConnection.ontrack = event => {
+                if (useVideo) {
+                    document.getElementById('remoteVideo').srcObject = event.streams[0];
+                }
+            };
+            
+            const clientCandidates = [];
+            peerConnection.onicecandidate = event => {
+                if (event.candidate) {
+                    clientCandidates.push(event.candidate.toJSON());
+                } else {
+                    db.ref(`webrtc-signaling/${currentCustomer.mobile}/clientCandidates`).set(clientCandidates);
+                }
+            };
+            
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+
+            const signalingRef = db.ref(`webrtc-signaling/${currentCustomer.mobile}`);
+            await signalingRef.set({ offer: { type: offer.type, sdp: offer.sdp }});
+
+            signalingRef.on('value', async (snapshot) => {
+                const data = snapshot.val();
+                if (data?.answer && peerConnection.signalingState !== 'stable') {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+                }
+                if (data?.tailorCandidates) {
+                    data.tailorCandidates.forEach(candidate => peerConnection.addIceCandidate(new RTCIceCandidate(candidate)));
+                }
+            });
+        }
+
+        function endCall() {
+            if (peerConnection) peerConnection.close();
+            if (localStream) localStream.getTracks().forEach(track => track.stop());
+            peerConnection = null;
+            localStream = null;
+            if (db && currentCustomer) db.ref(`webrtc-signaling/${currentCustomer.mobile}`).remove();
+
+            document.getElementById('start-audio-call-btn').classList.remove('hidden');
+            document.getElementById('start-video-call-btn').classList.remove('hidden');
+            document.getElementById('end-call-btn').classList.add('hidden');
+            document.getElementById('video-call-view').classList.add('hidden');
+        }
+
+        // --- EVENT LISTENERS ---
+        window.addEventListener('DOMContentLoaded', () => {
+            initializeFirebase();
+
+            const loggedInCustomerJSON = sessionStorage.getItem('loggedInCustomer');
+            if (loggedInCustomerJSON) {
+                currentCustomer = JSON.parse(loggedInCustomerJSON);
+                if (db) {
+                    db.ref('orders').orderByChild('customerMobile').equalTo(currentCustomer.mobile).once('value').then(snapshot => {
+                        customerOrders = Object.values(snapshot.val() || {});
+                        renderDashboard();
+                        showView(dashboardView);
+                    });
+                     db.ref('settings').once('value').then(snapshot => {
+                        settings = snapshot.val() || {};
+                    });
+                } else {
+                    showView(loginView);
+                }
+            } else {
+                showView(loginView);
+            }
+
+            document.getElementById('login-form').addEventListener('submit', handleLogin);
+            document.getElementById('logout-btn').addEventListener('click', handleLogout);
+            document.getElementById('appointment-form').addEventListener('submit', handleAppointmentSubmit);
+            document.getElementById('back-to-login').addEventListener('click', () => showView(loginView));
+
+            document.getElementById('send-chat-btn').addEventListener('click', sendMessage);
+            document.getElementById('chat-input').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            const attachBtn = document.getElementById('attach-file-btn');
+            const fileInput = document.getElementById('image-upload-input');
+            const previewArea = document.getElementById('image-preview-area');
+
+            attachBtn.addEventListener('click', () => fileInput.click());
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    imageDataUrlToSend = event.target.result;
+                    previewArea.innerHTML = `<div class="relative inline-block"><img src="${imageDataUrlToSend}" class="h-24 rounded"><button onclick="imageDataUrlToSend=null; document.getElementById('image-preview-area').innerHTML='';" class="absolute top-0 right-0 bg-red-500 text-white rounded-full h-6 w-6 flex items-center justify-center text-xs">&times;</button></div>`;
+                };
+                reader.readAsDataURL(file);
+            });
+            
+            document.getElementById('tab-orders').addEventListener('click', () => {
+                document.getElementById('tab-orders').classList.add('active');
+                document.getElementById('tab-messenger').classList.remove('active');
+                document.getElementById('orders-content').classList.remove('hidden');
+                document.getElementById('messenger-content').classList.add('hidden');
+            });
+            document.getElementById('tab-messenger').addEventListener('click', () => {
+                document.getElementById('tab-orders').classList.remove('active');
+                document.getElementById('tab-messenger').classList.add('active');
+                document.getElementById('orders-content').classList.add('hidden');
+                document.getElementById('messenger-content').classList.remove('hidden');
+            });
+            
+            document.getElementById('start-audio-call-btn').addEventListener('click', () => startCall(false));
+            document.getElementById('start-video-call-btn').addEventListener('click', () => startCall(true));
+            document.getElementById('end-call-btn').addEventListener('click', endCall);
+
+            document.getElementById('voice-help-btn').addEventListener('click', () => {
+                speak(`Hello ${currentCustomer.name}. Main aapki sahayata kar sakti hoon.`, 'en-IN');
+                speak('Aap apne orders dekh sakte hain, payment kar sakte hain, aur messenger se humse baat kar sakte hain.', 'hi-IN');
+            });
+        });
+        
+        window.initiatePaymentMessage = initiatePaymentMessage;
+        window.markNotificationAsRead = markNotificationAsRead;
+        window.speakOrderDetails = speakOrderDetails;
+    </script>
+
+
+<script src="./script.js"></script></body></html>
